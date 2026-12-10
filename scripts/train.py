@@ -64,7 +64,7 @@ class MaskedTrainer(Trainer):
         labels = inputs.pop("labels").float()
         out = model(**inputs)
         mask = (labels >= 0).float()
-        loss = torch.nn.functional.binary_cross_entropy_with_logits(
+        loss = torch.nn.functional.binary_cross_entropy_with_logits(    
             out.logits, labels.clamp(min=0), reduction="none",
             pos_weight=self.pos_weight.to(out.logits.device))
         loss = (loss * mask).sum() / mask.sum().clamp(min=1)
@@ -115,7 +115,7 @@ def main():
     model = AutoModelForSequenceClassification.from_pretrained(
         a.model, num_labels=len(AXES), problem_type="multi_label_classification",
         id2label=dict(enumerate(AXES)), label2id={k: i for i, k in enumerate(AXES)})
-
+    
     def metrics(p):
         probs = 1 / (1 + np.exp(-p.predictions)); y = p.label_ids
         res = {}

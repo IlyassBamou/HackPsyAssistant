@@ -256,6 +256,7 @@ async function openPatient(sid){
           ${d.mentor_visible?'<span class="mentor-tag" style="color:var(--accent);background:color-mix(in srgb,var(--accent) 15%,transparent)">👥 Voit son pair-aidant</span>':''}
         </div></div>
       <div class="spacer"></div>
+      <a class="btn-ghost" href="/patient?sid=${sid}" target="_blank" style="text-decoration:none;font-size:12px;padding:8px 13px;border-radius:11px;display:inline-flex;align-items:center;border:1px solid var(--line)">Voir l'espace patient ↗</a>
       <div class="ring-wrap" title="Indice d'attention clinique — non diagnostique">${ring(an.index, idxColor, 74, 8)}<div class="lab">${(an.index*100).toFixed(0)}<small>attention</small></div></div>
     </div>
 

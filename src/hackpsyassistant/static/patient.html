@@ -419,18 +419,44 @@ async function sendPeer(){
 $('#peerSend').onclick = sendPeer;
 $('#peerInput').onkeydown = e => { if(e.key==='Enter') sendPeer(); };
 
-$('#startBtn').onclick = async ()=>{
-  patientName = $('#nameInput').value.trim() || 'Patient anonyme';
-  const r = await api('session',{patient_name:patientName});
-  sid = r.session_id;
-  $('#whoami').textContent = patientName;
+function enterApp(name){
+  patientName = name;
+  $('#whoami').textContent = name;
   $('#modal').remove();
   fetch('/api/stt/warmup').catch(()=>{}); // preload Whisper in the background
   refreshPeerButton();
   setInterval(refreshPeerButton, 15000); // doctor may approve a mentor mid-session
   $('#input').focus();
+}
+
+$('#startBtn').onclick = async ()=>{
+  const name = $('#nameInput').value.trim() || 'Patient anonyme';
+  const r = await api('session',{patient_name:name});
+  sid = r.session_id;
+  enterApp(name);
 };
 $('#nameInput').onkeydown = e=>{ if(e.key==='Enter') $('#startBtn').click(); };
+
+// Resume an existing seeded session directly via ?sid=... — lets a presentation jump straight
+// into "what this patient actually sees", with their real history, mentor chat and GAD-7 intact.
+(async () => {
+  const urlSid = new URLSearchParams(location.search).get('sid');
+  if(!urlSid) return;
+  $('#modal').style.display = 'none'; // avoid a "Bienvenue" flash while we fetch the history
+  try{
+    const r = await fetch('/api/patient/'+urlSid);
+    if(!r.ok) throw new Error('not found');
+    const d = await r.json();
+    sid = urlSid;
+    const savedAutoRead = autoRead; autoRead = false; // don't speak the whole history on load
+    for(const m of d.convo) add(m.role, m.content);
+    autoRead = savedAutoRead;
+    enterApp(d.name);
+  }catch(e){
+    console.error('resume failed, falling back to normal start', e);
+    $('#modal').style.display = 'flex';
+  }
+})();
 </script>
 </body>
 </html>

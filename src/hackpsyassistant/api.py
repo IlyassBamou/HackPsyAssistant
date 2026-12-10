@@ -131,6 +131,17 @@ def chat(body: ChatIn):
                             "critical": a["critical"]} for a in new_alerts]}
 
 
+@app.get("/api/patient/{sid}")
+def patient_resume(sid: str):
+    """Lets the patient page resume an existing session by id (?sid=... in the URL) — e.g. to
+    jump straight into a seeded demo patient's own view during a presentation. Returns only the
+    patient-safe subset: name and transcript. Never the hidden scores/explanations/alert_log."""
+    if sid not in SESSIONS:
+        raise HTTPException(404, "unknown session")
+    s = SESSIONS[sid]
+    return {"name": s["name"], "convo": s["convo"]}
+
+
 @app.post("/api/transcribe")
 async def transcribe(request: Request):
     import anyio.to_thread
@@ -428,6 +439,19 @@ def seed_demo():
         days=5,
     )
 
+    # Sarah: a similar overload profile to Nadia's, but her mentor link is NOT pre-approved —
+    # left deliberately pending so the doctor can click "Approve" live during a demo.
+    _seed_patient(
+        "Sarah Fontaine",
+        "Patiente de 31 ans, surcharge professionnelle et anxiété de performance. Surveiller l'anxiété et le sommeil.",
+        [
+            "J'ai l'impression de ne jamais en faire assez au travail, ça m'angoisse beaucoup.",
+            "Je dors mal, je repense à mes erreurs de la journée en boucle.",
+            "Je me sens épuisée et un peu débordée depuis quelques jours.",
+        ],
+        days=3,
+    )
+
 
 def _seed_extras():
     by_name = {s["name"]: sid for sid, s in SESSIONS.items()}
@@ -450,6 +474,20 @@ def _seed_extras():
         ts = (base + timedelta(days=7 * i)).isoformat(timespec="seconds")
         SESSIONS[karim]["gad7"].append({"ts": ts, "answers": [sc // 7] * 7, "score": sc, "band": gad7.band_for(sc)})
 
+    # Nadia's own GAD-7: two entries so far, still above the alert threshold — room left for a
+    # third, live submission during the demo to show the score (hopefully) starting to improve.
+    base2 = datetime.now() - timedelta(days=10)
+    for i, sc in enumerate([15, 11]):
+        ts = (base2 + timedelta(days=5 * i)).isoformat(timespec="seconds")
+        SESSIONS[nadia]["gad7"].append({"ts": ts, "answers": [sc // 7] * 7, "score": sc, "band": gad7.band_for(sc)})
+        if sc >= gad7.ALERT_THRESHOLD:
+            SESSIONS[nadia]["alert_log"].append({
+                "axis": "gad7", "label": "Auto-évaluation GAD-7 au-dessus du seuil usuel", "critical": False,
+                "level": sc / 21, "slope": 0.0,
+                "recommendation": "Score auto-déclaré par le patient — à discuter en consultation.",
+                "ts": ts, "msg_index": len(SESSIONS[nadia]["scores"]), "message": f"Score GAD-7 : {sc}/21", "seen": False,
+            })
+
 
 seed_demo()
 _seed_extras()
@@ -457,4 +495,11 @@ _seed_extras()
 
 def main() -> None:
     import uvicorn
-    uvicorn.run("hackpsyassistant.api:app", host="127.0.0.1", port=8000, reload=False)
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--demo", action="store_true")
+    args = ap.parse_args()
+    if args.demo:
+        seed_demo()
+    uvicorn.run("hackpsyassistant.api:app", host="127.0.0.1", port=args.port, reload=False)

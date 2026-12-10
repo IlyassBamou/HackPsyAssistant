@@ -9,14 +9,5 @@ wheels/
 # Virtual environments
 .venv
 New-Doc-Plugin-IA/
-
-# Secrets and local artifacts - never commit
-.env
-.env.*
-*.key
-models/
-checkpoints/
+ideas.txtmodels/
 data/
-*.safetensors
-*.bin
-.claude/
